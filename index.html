@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Visitas Hortvita</title>
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2d6a4f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Visitas">
+<link rel="apple-touch-icon" href="icon-192.svg">
+
+<!-- SEO / Open Graph -->
+<meta name="description" content="Acompanhamento de visitas a clientes e canais agrícolas — Hortvita">
+
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --verde: #2d6a4f; --verde-claro: #40916c; --verde-menta: #b7e4c7;
+  --creme: #f8f5ef; --cinza: #4a4a4a; --cinza-leve: #e8e4dc;
+  --alerta: #e07b39; --azul: #2c5f8a;
+}
+body { font-family: 'DM Sans', sans-serif; background: var(--creme); color: var(--cinza); min-height: 100vh; }
+
+header { background: var(--verde); color: white; padding: 18px 36px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 12px rgba(0,0,0,0.15); }
+header h1 { font-family: 'Playfair Display', serif; font-size: 1.5rem; }
+header span { font-size: 0.8rem; opacity: 0.75; font-weight: 300; }
+.header-badge { background: rgba(255,255,255,0.15); padding: 6px 14px; border-radius: 20px; font-size: 0.78rem; font-weight: 500; }
+
+.container { max-width: 1200px; margin: 0 auto; padding: 32px 24px; }
+
+.tabs { display: flex; gap: 4px; margin-bottom: 28px; border-bottom: 2px solid var(--cinza-leve); }
+.tab { padding: 10px 22px; cursor: pointer; font-weight: 500; font-size: 0.9rem; color: #888; border-bottom: 3px solid transparent; margin-bottom: -2px; transition: all 0.2s; }
+.tab.active { color: var(--verde); border-bottom-color: var(--verde); }
+.tab:hover:not(.active) { color: var(--cinza); }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+.summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 32px; }
+.summary-card { background: white; border-radius: 12px; padding: 20px; border-left: 4px solid var(--verde); box-shadow: 0 1px 6px rgba(0,0,0,0.06); }
+.summary-card.alerta { border-left-color: var(--alerta); }
+.summary-card.azul   { border-left-color: var(--azul); }
+.summary-card .num { font-family: 'Playfair Display', serif; font-size: 2rem; color: var(--verde); font-weight: 700; }
+.summary-card.alerta .num { color: var(--alerta); }
+.summary-card.azul .num   { color: var(--azul); }
+.summary-card .lbl { font-size: 0.78rem; color: #888; margin-top: 4px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; }
+
+.form-card { background: white; border-radius: 16px; padding: 32px; box-shadow: 0 1px 8px rgba(0,0,0,0.07); margin-bottom: 28px; }
+.form-card h2 { font-family: 'Playfair Display', serif; font-size: 1.2rem; color: var(--verde); margin-bottom: 24px; padding-bottom: 12px; border-bottom: 1px solid var(--cinza-leve); }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+.form-group.full { grid-column: 1 / -1; }
+label { font-size: 0.8rem; font-weight: 600; color: var(--cinza); text-transform: uppercase; letter-spacing: 0.05em; }
+input, select, textarea { font-family: 'DM Sans', sans-serif; border: 1.5px solid var(--cinza-leve); border-radius: 8px; padding: 10px 14px; font-size: 0.9rem; color: var(--cinza); background: var(--creme); transition: border 0.2s; outline: none; width: 100%; }
+input:focus, select:focus, textarea:focus { border-color: var(--verde-claro); background: white; }
+textarea { resize: vertical; min-height: 80px; }
+.section-divider { grid-column: 1 / -1; font-size: 0.78rem; font-weight: 700; color: var(--verde-claro); text-transform: uppercase; letter-spacing: 0.08em; margin-top: 8px; padding-top: 16px; border-top: 1px dashed var(--cinza-leve); }
+
+.btn { padding: 11px 28px; border-radius: 8px; font-family: 'DM Sans', sans-serif; font-size: 0.9rem; font-weight: 600; cursor: pointer; border: none; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px; }
+.btn-primary   { background: var(--verde); color: white; }
+.btn-primary:hover { background: var(--verde-claro); }
+.btn-secondary { background: transparent; color: var(--verde); border: 1.5px solid var(--verde); }
+.btn-secondary:hover { background: var(--verde-menta); }
+.btn-pdf { background: #b91c1c; color: white; }
+.btn-pdf:hover { background: #991b1b; }
+.form-actions { grid-column: 1 / -1; display: flex; gap: 12px; justify-content: flex-end; margin-top: 8px; flex-wrap: wrap; }
+
+.btn-sm { padding: 5px 12px; border-radius: 6px; font-family: 'DM Sans', sans-serif; font-size: 0.78rem; font-weight: 600; cursor: pointer; border: none; transition: all 0.2s; }
+.btn-edit    { background: transparent; color: var(--azul); border: 1px solid var(--azul); }
+.btn-edit:hover { background: #dce9f7; }
+.btn-danger  { background: transparent; color: #c0392b; border: 1px solid #c0392b; }
+.btn-danger:hover { background: #fdecea; }
+.btn-conclude { background: var(--azul); color: white; }
+.btn-remove-acao { background: transparent; border: 1px solid #ddd; border-radius: 6px; color: #bbb; cursor: pointer; font-size: 1rem; padding: 6px 10px; align-self: flex-end; transition: all 0.2s; }
+.btn-remove-acao:hover { border-color: #c0392b; color: #c0392b; background: #fdecea; }
+
+.acao-block { background: var(--creme); border: 1.5px solid var(--cinza-leve); border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: start; }
+.acao-num { grid-column: 1 / -1; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--verde-claro); margin-bottom: 2px; display: flex; align-items: center; gap: 8px; }
+.acao-obs-row { grid-column: 1 / -1; }
+
+.visit-card { background: white; border-radius: 12px; padding: 20px 24px; box-shadow: 0 1px 6px rgba(0,0,0,0.06); margin-bottom: 14px; border-left: 4px solid var(--verde-claro); transition: box-shadow 0.2s; }
+.visit-card:hover { box-shadow: 0 3px 14px rgba(0,0,0,0.1); }
+.visit-card.pendente { border-left-color: var(--alerta); }
+.visit-header { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+.visit-title { font-family: 'Playfair Display', serif; font-size: 1.05rem; color: var(--verde); }
+.visit-sub { font-size: 0.82rem; color: #888; margin-top: 2px; }
+.badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.badge-ok   { background: #d8f3dc; color: #2d6a4f; }
+.badge-pend { background: #fde8d5; color: #c96a1f; }
+.visit-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px 16px; margin-bottom: 12px; }
+.visit-field { font-size: 0.82rem; }
+.visit-field strong { display: block; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: #aaa; margin-bottom: 2px; }
+.visit-notes { background: var(--creme); border-radius: 8px; padding: 10px 14px; font-size: 0.84rem; margin-bottom: 8px; border-left: 3px solid var(--verde-menta); }
+.visit-actions-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+
+/* FILTER BAR */
+.filter-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; align-items: flex-end; }
+.filter-group { display: flex; flex-direction: column; gap: 4px; }
+.filter-group label { text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.72rem; font-weight: 700; color: #999; }
+.filter-group input, .filter-group select { max-width: 190px; background: white; padding: 8px 12px; font-size: 0.85rem; }
+.filter-actions { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; margin-left: auto; }
+
+/* RESULT COUNT */
+.result-count { font-size: 0.82rem; color: #888; margin-bottom: 16px; }
+.result-count strong { color: var(--verde); }
+
+/* AGENDA */
+.agenda-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.agenda-card { background: white; border-radius: 12px; padding: 18px 20px; box-shadow: 0 1px 6px rgba(0,0,0,0.07); border-top: 3px solid var(--azul); }
+.agenda-card.vencendo { border-top-color: var(--alerta); }
+.agenda-data { font-family: 'Playfair Display', serif; font-size: 1.4rem; color: var(--azul); font-weight: 700; }
+.agenda-card.vencendo .agenda-data { color: var(--alerta); }
+.agenda-cliente { font-weight: 600; margin-top: 6px; font-size: 0.95rem; }
+.agenda-tipo { font-size: 0.8rem; color: #888; margin-top: 2px; }
+.agenda-obs { font-size: 0.82rem; margin-top: 8px; background: var(--creme); padding: 8px 10px; border-radius: 6px; }
+
+.empty { text-align: center; padding: 48px; color: #bbb; font-size: 0.9rem; }
+.empty svg { margin-bottom: 12px; opacity: 0.3; }
+
+/* MODAL */
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 1000; justify-content: center; align-items: flex-start; padding: 24px 16px; overflow-y: auto; }
+.modal-overlay.open { display: flex; }
+.modal { background: white; border-radius: 16px; padding: 32px; width: 100%; max-width: 780px; box-shadow: 0 8px 40px rgba(0,0,0,0.2); margin: auto; animation: fadeUp 0.2s ease; }
+@keyframes fadeUp { from { opacity:0; transform:translateY(-12px); } to { opacity:1; transform:translateY(0); } }
+.modal-title { font-family: 'Playfair Display', serif; font-size: 1.2rem; color: var(--verde); margin-bottom: 24px; padding-bottom: 12px; border-bottom: 1px solid var(--cinza-leve); display: flex; align-items: center; justify-content: space-between; }
+.modal-close { background: none; border: none; font-size: 1.3rem; cursor: pointer; color: #aaa; padding: 2px 6px; border-radius: 4px; }
+.modal-close:hover { color: var(--cinza); background: var(--creme); }
+
+/* PWA / Mobile */
+@media (max-width: 700px) {
+  header { padding: 14px 16px; padding-top: max(14px, env(safe-area-inset-top)); }
+  .container { padding: 16px; padding-bottom: max(80px, calc(env(safe-area-inset-bottom) + 70px)); }
+  .form-card, .modal { padding: 20px 16px; }
+  .acao-block { grid-template-columns: 1fr; }
+  .filter-actions { margin-left: 0; }
+  .summary-grid { grid-template-columns: repeat(2, 1fr); }
+  .tabs { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .tab { white-space: nowrap; flex-shrink: 0; }
+}
+
+/* Bottom Nav para mobile */
+.bottom-nav {
+  display: none;
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  background: white;
+  border-top: 1px solid var(--cinza-leve);
+  padding: 8px 0;
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+  z-index: 500;
+  box-shadow: 0 -2px 12px rgba(0,0,0,0.08);
+}
+.bottom-nav-items { display: flex; justify-content: space-around; }
+.bn-item {
+  display: flex; flex-direction: column; align-items: center;
+  gap: 2px; padding: 4px 16px; cursor: pointer;
+  font-size: 0.65rem; font-weight: 600; color: #aaa;
+  text-transform: uppercase; letter-spacing: 0.04em;
+  border: none; background: none; font-family: 'DM Sans', sans-serif;
+  transition: color 0.2s;
+}
+.bn-item.active { color: var(--verde); }
+.bn-item svg { width: 22px; height: 22px; }
+
+@media (max-width: 700px) {
+  .bottom-nav { display: block; }
+  .tabs { display: none; }
+  header h1 { font-size: 1.15rem; }
+}
+
+/* Banner de instalação */
+.install-banner {
+  display: none;
+  position: fixed; bottom: 70px; left: 12px; right: 12px;
+  background: var(--verde); color: white;
+  border-radius: 14px; padding: 14px 16px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.25);
+  z-index: 600; animation: slideUp 0.3s ease;
+  align-items: center; gap: 12px;
+}
+.install-banner.show { display: flex; }
+@keyframes slideUp { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+.install-banner-text { flex: 1; }
+.install-banner-text strong { display: block; font-size: 0.9rem; }
+.install-banner-text span { font-size: 0.78rem; opacity: 0.85; }
+.install-banner-btns { display: flex; gap: 8px; flex-shrink: 0; }
+.btn-install { background: white; color: var(--verde); border: none; padding: 7px 14px; border-radius: 8px; font-family: 'DM Sans', sans-serif; font-weight: 700; font-size: 0.82rem; cursor: pointer; }
+.btn-dismiss { background: rgba(255,255,255,0.2); color: white; border: none; padding: 7px 10px; border-radius: 8px; font-family: 'DM Sans', sans-serif; font-size: 0.82rem; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>🌿 Acompanhamento de Visitas</h1>
+    <span>Gestão de canais e clientes</span>
+  </div>
+  <div class="header-badge" id="hoje-badge">—</div>
+</header>
+
+<div class="container">
+
+  <div class="summary-grid">
+    <div class="summary-card"><div class="num" id="sum-total">0</div><div class="lbl">Visitas registradas</div></div>
+    <div class="summary-card alerta"><div class="num" id="sum-pend">0</div><div class="lbl">Ações pendentes</div></div>
+    <div class="summary-card azul"><div class="num" id="sum-agenda">0</div><div class="lbl">Retornos agendados</div></div>
+    <div class="summary-card"><div class="num" id="sum-cli">0</div><div class="lbl">Clientes ativos</div></div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" onclick="goTab('registrar')">➕ Nova Visita</div>
+    <div class="tab" onclick="goTab('historico')">📋 Histórico</div>
+    <div class="tab" onclick="goTab('agenda')">📅 Agenda</div>
+  </div>
+
+  <!-- NOVA VISITA -->
+  <div id="tab-registrar" class="tab-content active">
+    <div class="form-card">
+      <h2>Registrar Visita ao Canal</h2>
+      <div class="form-grid">
+        <div class="section-divider">📍 Informações do Canal</div>
+        <div class="form-group"><label>Cliente / Razão Social</label><input type="text" id="f-cliente" placeholder="Ex: Distribuidora Agro Sul Ltda"></div>
+        <div class="form-group"><label>Tipo de Canal</label>
+          <select id="f-canal"><option value="">Selecione...</option><option>Distribuidor</option><option>Revendedor</option><option>Cooperativa</option><option>Produtor rural</option><option>Viveiro</option><option>Atacadista</option><option>Varejista</option><option>Outro</option></select>
+        </div>
+        <div class="form-group"><label>Cidade / UF</label><input type="text" id="f-cidade" placeholder="Ex: Reserva / PR"></div>
+        <div class="form-group"><label>Contato responsável</label><input type="text" id="f-contato" placeholder="Nome e cargo"></div>
+        <div class="form-group"><label>Telefone / WhatsApp</label><input type="text" id="f-telefone" placeholder="(xx) xxxxx-xxxx"></div>
+        <div class="form-group"><label>Culturas trabalhadas</label><input type="text" id="f-culturas" placeholder="Ex: Tomate, Pimentão"></div>
+
+        <div class="section-divider">🗓 Dados da Visita</div>
+        <div class="form-group"><label>Data da visita</label><input type="date" id="f-data"></div>
+        <div class="form-group"><label>Tipo de visita</label>
+          <select id="f-tipo"><option value="">Selecione...</option><option>Visita técnica</option><option>Visita comercial</option><option>Demonstração / Ensaio</option><option>Treinamento</option><option>Pós-venda</option><option>Prospecção</option></select>
+        </div>
+        <div class="form-group"><label>Produtos discutidos</label><input type="text" id="f-produtos" placeholder="Ex: F3RA, Híbrido premium"></div>
+        <div class="form-group"><label>Potencial de compra</label>
+          <select id="f-potencial"><option value="">—</option><option>🔴 Baixo</option><option>🟡 Médio</option><option>🟢 Alto</option><option>⭐ Estratégico</option></select>
+        </div>
+        <div class="form-group full"><label>Observações da visita</label><textarea id="f-obs" placeholder="Descreva o que foi discutido, demandas, oportunidades..."></textarea></div>
+
+        <div class="section-divider">⚡ Ações / Próximas Visitas</div>
+        <div class="full" id="f-acoes"></div>
+        <div class="full"><button class="btn btn-secondary" onclick="addAcao('f-acoes')">+ Adicionar ação</button></div>
+        <div class="form-actions">
+          <button class="btn btn-secondary" onclick="limparForm()">Limpar</button>
+          <button class="btn btn-primary" onclick="salvarVisita()">Registrar Visita</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HISTÓRICO -->
+  <div id="tab-historico" class="tab-content">
+
+    <div class="filter-bar">
+      <div class="filter-group">
+        <label>Buscar</label>
+        <input type="text" id="fil-texto" placeholder="Cliente ou cidade..." oninput="renderHistorico()" style="max-width:200px">
+      </div>
+      <div class="filter-group">
+        <label>De</label>
+        <input type="date" id="fil-de" onchange="renderHistorico()">
+      </div>
+      <div class="filter-group">
+        <label>Até</label>
+        <input type="date" id="fil-ate" onchange="renderHistorico()">
+      </div>
+      <div class="filter-group">
+        <label>Status</label>
+        <select id="fil-status" onchange="renderHistorico()">
+          <option value="">Todos</option>
+          <option value="pend">Com pendência</option>
+          <option value="ok">Realizadas</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>Canal</label>
+        <select id="fil-canal" onchange="renderHistorico()">
+          <option value="">Todos os canais</option>
+          <option>Distribuidor</option><option>Revendedor</option><option>Cooperativa</option>
+          <option>Produtor rural</option><option>Viveiro</option><option>Atacadista</option><option>Varejista</option>
+        </select>
+      </div>
+      <div class="filter-actions">
+        <button class="btn btn-secondary" style="padding:8px 16px;font-size:0.82rem;" onclick="limparFiltros()">✕ Limpar filtros</button>
+        <button class="btn btn-pdf" style="padding:8px 16px;font-size:0.82rem;" onclick="exportarPDF()">⬇ Exportar PDF</button>
+      </div>
+    </div>
+
+    <div class="result-count" id="result-count"></div>
+    <div id="historico-list"></div>
+  </div>
+
+  <!-- AGENDA -->
+  <div id="tab-agenda" class="tab-content">
+    <div id="agenda-list"></div>
+  </div>
+
+</div>
+
+<!-- MODAL EDIÇÃO -->
+<div class="modal-overlay" id="modal" onclick="clickFora(event)">
+  <div class="modal">
+    <div class="modal-title">
+      <span>✏️ Editar Visita</span>
+      <button class="modal-close" onclick="fecharModal()">✕</button>
+    </div>
+    <div class="form-grid">
+      <div class="section-divider">📍 Informações do Canal</div>
+      <div class="form-group"><label>Cliente / Razão Social</label><input type="text" id="e-cliente"></div>
+      <div class="form-group"><label>Tipo de Canal</label>
+        <select id="e-canal"><option value="">Selecione...</option><option>Distribuidor</option><option>Revendedor</option><option>Cooperativa</option><option>Produtor rural</option><option>Viveiro</option><option>Atacadista</option><option>Varejista</option><option>Outro</option></select>
+      </div>
+      <div class="form-group"><label>Cidade / UF</label><input type="text" id="e-cidade"></div>
+      <div class="form-group"><label>Contato responsável</label><input type="text" id="e-contato"></div>
+      <div class="form-group"><label>Telefone / WhatsApp</label><input type="text" id="e-telefone"></div>
+      <div class="form-group"><label>Culturas trabalhadas</label><input type="text" id="e-culturas"></div>
+
+      <div class="section-divider">🗓 Dados da Visita</div>
+      <div class="form-group"><label>Data da visita</label><input type="date" id="e-data"></div>
+      <div class="form-group"><label>Tipo de visita</label>
+        <select id="e-tipo"><option value="">Selecione...</option><option>Visita técnica</option><option>Visita comercial</option><option>Demonstração / Ensaio</option><option>Treinamento</option><option>Pós-venda</option><option>Prospecção</option></select>
+      </div>
+      <div class="form-group"><label>Produtos discutidos</label><input type="text" id="e-produtos"></div>
+      <div class="form-group"><label>Potencial de compra</label>
+        <select id="e-potencial"><option value="">—</option><option>🔴 Baixo</option><option>🟡 Médio</option><option>🟢 Alto</option><option>⭐ Estratégico</option></select>
+      </div>
+      <div class="form-group full"><label>Observações da visita</label><textarea id="e-obs"></textarea></div>
+
+      <div class="section-divider">⚡ Ações</div>
+      <div class="full" id="e-acoes"></div>
+      <div class="full"><button class="btn btn-secondary" onclick="addAcao('e-acoes')">+ Adicionar ação</button></div>
+      <div class="form-actions">
+        <button class="btn btn-secondary" onclick="fecharModal()">Cancelar</button>
+        <button class="btn btn-primary" onclick="salvarEdicao()">Salvar alterações</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── STATE ──────────────────────────────────────────────────────────
+let visitas = [];
+try { visitas = JSON.parse(localStorage.getItem('hv_v2') || '[]'); } catch(e) { visitas = []; }
+let editId = null, seq = 0;
+
+const TIPOS_ACAO = ['Retorno de visita','Envio de proposta','Envio de amostras','Treinamento técnico','Demonstração de campo','Ligação de acompanhamento','Entrega de material'];
+
+function gravar() { try { localStorage.setItem('hv_v2', JSON.stringify(visitas)); } catch(e) {} }
+
+// ── INIT ───────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  const hoje = new Date().toISOString().slice(0,10);
+  document.getElementById('f-data').value = hoje;
+  document.getElementById('hoje-badge').textContent = fmt(hoje);
+  resumo();
+});
+
+// ── TABS ───────────────────────────────────────────────────────────
+function goTab(id) {
+  ['registrar','historico','agenda'].forEach((n,i) => {
+    document.querySelectorAll('.tab')[i].classList.toggle('active', n === id);
+    document.getElementById('tab-' + n).classList.toggle('active', n === id);
+  });
+  if (id === 'historico') renderHistorico();
+  if (id === 'agenda')    renderAgenda();
+}
+
+// ── AÇÕES DINÂMICAS ────────────────────────────────────────────────
+function addAcao(cid, dados) {
+  seq++;
+  const s = 's' + seq;
+  const cont = document.getElementById(cid);
+  const n = cont.querySelectorAll('.acao-block').length + 1;
+  const conc = !!(dados && dados.concluida);
+  const opts = TIPOS_ACAO.map(t => '<option' + (dados && dados.tipo === t ? ' selected' : '') + '>' + t + '</option>').join('');
+
+  const div = document.createElement('div');
+  div.className = 'acao-block';
+  div.dataset.sid = s;
+  div.innerHTML =
+    '<div class="acao-num">Ação ' + n +
+    (conc ? ' <span style="font-size:0.7rem;background:#d8f3dc;color:#2d6a4f;padding:2px 8px;border-radius:10px;">✔ Concluída</span>' : '') +
+    '</div>' +
+    '<div class="form-group"><label>Tipo de ação</label><select data-k="tipo"' + (conc ? ' disabled' : '') + '><option value="">Selecione...</option>' + opts + '</select></div>' +
+    '<div class="form-group"><label>Data prevista</label><input type="date" data-k="data" value="' + (dados && dados.data ? dados.data : '') + '"' + (conc ? ' disabled' : '') + '></div>' +
+    '<button class="btn-remove-acao" onclick="rmAcao(this)" title="Remover">✕</button>' +
+    '<div class="form-group acao-obs-row"><label>Detalhes</label><textarea data-k="obs" style="min-height:54px" placeholder="Descreva..."' + (conc ? ' disabled' : '') + '>' + (dados && dados.obs ? dados.obs : '') + '</textarea></div>' +
+    (conc ? '<input type="hidden" data-k="conc" value="1">' : '');
+  cont.appendChild(div);
+  renumerar(cont);
+}
+
+function rmAcao(btn) {
+  btn.closest('.acao-block').remove();
+  ['f-acoes','e-acoes'].forEach(id => { const c = document.getElementById(id); if (c) renumerar(c); });
+}
+
+function renumerar(cont) {
+  cont.querySelectorAll('.acao-block').forEach((b, i) => {
+    const el = b.querySelector('.acao-num');
+    if (!el) return;
+    const badge = el.querySelector('span');
+    el.textContent = 'Ação ' + (i+1) + ' ';
+    if (badge) el.appendChild(badge);
+  });
+}
+
+function lerAcoes(cid) {
+  return Array.from(document.getElementById(cid).querySelectorAll('.acao-block')).map(b => ({
+    tipo:     (b.querySelector('[data-k="tipo"]') || {}).value || '',
+    data:     (b.querySelector('[data-k="data"]') || {}).value || '',
+    obs:      (b.querySelector('[data-k="obs"]')  || {}).value || '',
+    concluida: !!(b.querySelector('[data-k="conc"]'))
+  })).filter(a => a.tipo || a.concluida);
+}
+
+// ── SALVAR VISITA ──────────────────────────────────────────────────
+function salvarVisita() {
+  const cliente = document.getElementById('f-cliente').value.trim();
+  const data    = document.getElementById('f-data').value;
+  if (!cliente) { alert('Informe o nome do cliente.'); return; }
+  if (!data)    { alert('Informe a data da visita.'); return; }
+  const acoes = lerAcoes('f-acoes');
+  visitas.unshift({ id: Date.now(), cliente, canal: document.getElementById('f-canal').value, cidade: document.getElementById('f-cidade').value, contato: document.getElementById('f-contato').value, telefone: document.getElementById('f-telefone').value, culturas: document.getElementById('f-culturas').value, data, tipo: document.getElementById('f-tipo').value, produtos: document.getElementById('f-produtos').value, potencial: document.getElementById('f-potencial').value, obs: document.getElementById('f-obs').value, acoes });
+  gravar(); resumo(); limparForm();
+  alert('✅ Visita registrada com sucesso!');
+  goTab('historico');
+}
+
+function limparForm() {
+  ['f-cliente','f-canal','f-cidade','f-contato','f-telefone','f-culturas','f-tipo','f-produtos','f-potencial','f-obs'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  document.getElementById('f-data').value = new Date().toISOString().slice(0,10);
+  document.getElementById('f-acoes').innerHTML = '';
+}
+
+// ── FILTROS ────────────────────────────────────────────────────────
+function filtrar() {
+  const txt = (document.getElementById('fil-texto').value || '').toLowerCase();
+  const de  = document.getElementById('fil-de').value;
+  const ate = document.getElementById('fil-ate').value;
+  const st  = document.getElementById('fil-status').value;
+  const can = document.getElementById('fil-canal').value;
+
+  return visitas.filter(v => {
+    if (txt && !v.cliente.toLowerCase().includes(txt) && !(v.cidade||'').toLowerCase().includes(txt)) return false;
+    if (de  && v.data < de)  return false;
+    if (ate && v.data > ate) return false;
+    const pend = acoes(v).some(a => !a.concluida);
+    if (st === 'pend' && !pend) return false;
+    if (st === 'ok'   &&  pend) return false;
+    if (can && v.canal !== can) return false;
+    return true;
+  });
+}
+
+function limparFiltros() {
+  ['fil-texto','fil-de','fil-ate'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  ['fil-status','fil-canal'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  renderHistorico();
+}
+
+// ── RESUMO ─────────────────────────────────────────────────────────
+function resumo() {
+  document.getElementById('sum-total').textContent  = visitas.length;
+  document.getElementById('sum-pend').textContent   = visitas.filter(v => acoes(v).some(a => !a.concluida)).length;
+  document.getElementById('sum-agenda').textContent = visitas.filter(v => acoes(v).some(a => a.tipo === 'Retorno de visita' && !a.concluida)).length;
+  document.getElementById('sum-cli').textContent    = new Set(visitas.map(v => v.cliente.toLowerCase())).size;
+}
+
+// ── HISTÓRICO ──────────────────────────────────────────────────────
+function renderHistorico() {
+  const lista = filtrar();
+  const countEl = document.getElementById('result-count');
+  countEl.innerHTML = 'Exibindo <strong>' + lista.length + '</strong> de ' + visitas.length + ' visita(s)';
+
+  const el = document.getElementById('historico-list');
+  if (!lista.length) { el.innerHTML = vazioHTML('Nenhuma visita encontrada.'); return; }
+
+  el.innerHTML = lista.map(v => {
+    const aa   = acoes(v);
+    const pend = aa.filter(a => !a.concluida).length;
+    const aHTML = aa.map((a, i) =>
+      '<div class="visit-notes" style="border-left-color:' + (a.concluida ? '#40916c' : '#e07b39') + '">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">' +
+      '<span>⚡ <strong>Ação ' + (i+1) + ': ' + a.tipo + '</strong>' + (a.data ? ' — ' + fmt(a.data) : '') + '</span>' +
+      (a.concluida ? '<span style="font-size:0.75rem;color:#2d6a4f;font-weight:600;">✔ Concluída</span>' : '<button class="btn-sm btn-conclude" onclick="concluir(' + v.id + ',' + i + ')">✔ Concluir</button>') +
+      '</div>' + (a.obs ? '<div style="margin-top:4px;font-size:0.82rem;">' + a.obs + '</div>' : '') + '</div>'
+    ).join('');
+
+    return '<div class="visit-card' + (pend ? ' pendente' : '') + '">' +
+      '<div class="visit-header"><div><div class="visit-title">' + v.cliente + '</div>' +
+      '<div class="visit-sub">' + (v.canal||'—') + ' · ' + (v.cidade||'—') + ' · ' + fmt(v.data) + '</div></div>' +
+      '<span class="badge ' + (pend ? 'badge-pend' : 'badge-ok') + '">' + (pend ? pend + ' pendente(s)' : 'Realizada') + '</span></div>' +
+      '<div class="visit-body">' +
+      '<div class="visit-field"><strong>Tipo de visita</strong>' + (v.tipo||'—') + '</div>' +
+      '<div class="visit-field"><strong>Contato</strong>' + (v.contato||'—') + '</div>' +
+      '<div class="visit-field"><strong>Produtos</strong>' + (v.produtos||'—') + '</div>' +
+      '<div class="visit-field"><strong>Potencial</strong>' + (v.potencial||'—') + '</div>' +
+      '<div class="visit-field"><strong>Culturas</strong>' + (v.culturas||'—') + '</div>' +
+      '<div class="visit-field"><strong>Telefone</strong>' + (v.telefone||'—') + '</div>' +
+      '</div>' +
+      (v.obs ? '<div class="visit-notes">💬 ' + v.obs + '</div>' : '') +
+      aHTML +
+      '<div class="visit-actions-row">' +
+      '<button class="btn-sm btn-edit" onclick="abrirModal(' + v.id + ')">✏️ Editar</button>' +
+      '<button class="btn-sm btn-danger" onclick="excluir(' + v.id + ')">Excluir</button>' +
+      '</div></div>';
+  }).join('');
+}
+
+// ── AGENDA ─────────────────────────────────────────────────────────
+function renderAgenda() {
+  const hoje = new Date().toISOString().slice(0,10);
+  const entradas = [];
+  visitas.forEach(v => acoes(v).forEach((a, i) => { if (a.data && !a.concluida) entradas.push({v,a,i}); }));
+  entradas.sort((x,y) => x.a.data.localeCompare(y.a.data));
+
+  const el = document.getElementById('agenda-list');
+  if (!entradas.length) { el.innerHTML = vazioHTML('Nenhuma ação agendada.'); return; }
+  el.innerHTML = '<div class="agenda-grid">' + entradas.map(({v,a,i}) =>
+    '<div class="agenda-card' + (a.data <= hoje ? ' vencendo' : '') + '">' +
+    '<div class="agenda-data">' + fmt(a.data) + '</div>' +
+    '<div class="agenda-cliente">' + v.cliente + '</div>' +
+    '<div class="agenda-tipo">' + a.tipo + ' · ' + (v.canal||'—') + ' · ' + (v.cidade||'—') + '</div>' +
+    (a.obs ? '<div class="agenda-obs">' + a.obs + '</div>' : '') +
+    '<div style="margin-top:10px"><button class="btn-sm btn-conclude" onclick="concluir(' + v.id + ',' + i + ')">✔ Concluir</button></div></div>'
+  ).join('') + '</div>';
+}
+
+// ── AÇÕES ──────────────────────────────────────────────────────────
+function concluir(vid, idx) {
+  const v = visitas.find(x => x.id === vid); if (!v) return;
+  const aa = acoes(v); if (aa[idx]) aa[idx].concluida = true;
+  v.acoes = aa;
+  gravar(); resumo(); renderHistorico(); renderAgenda();
+}
+
+function excluir(id) {
+  if (!confirm('Excluir esta visita?')) return;
+  visitas = visitas.filter(v => v.id !== id);
+  gravar(); resumo(); renderHistorico();
+}
+
+// ── MODAL ──────────────────────────────────────────────────────────
+function abrirModal(id) {
+  const v = visitas.find(x => x.id === id); if (!v) return;
+  editId = id;
+  const set = (eid, val) => { const el = document.getElementById(eid); if (el) el.value = val || ''; };
+  set('e-cliente',v.cliente); set('e-canal',v.canal); set('e-cidade',v.cidade);
+  set('e-contato',v.contato); set('e-telefone',v.telefone); set('e-culturas',v.culturas);
+  set('e-data',v.data); set('e-tipo',v.tipo); set('e-produtos',v.produtos);
+  set('e-potencial',v.potencial); set('e-obs',v.obs);
+  const cont = document.getElementById('e-acoes');
+  cont.innerHTML = '';
+  acoes(v).forEach(a => addAcao('e-acoes', a));
+  document.getElementById('modal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function fecharModal() {
+  document.getElementById('modal').classList.remove('open');
+  document.body.style.overflow = '';
+  editId = null;
+}
+
+function clickFora(e) { if (e.target === document.getElementById('modal')) fecharModal(); }
+
+function salvarEdicao() {
+  const idx = visitas.findIndex(x => x.id === editId); if (idx < 0) return;
+  const v = visitas[idx];
+  v.cliente = document.getElementById('e-cliente').value.trim() || v.cliente;
+  v.canal = document.getElementById('e-canal').value;
+  v.cidade = document.getElementById('e-cidade').value;
+  v.contato = document.getElementById('e-contato').value;
+  v.telefone = document.getElementById('e-telefone').value;
+  v.culturas = document.getElementById('e-culturas').value;
+  v.data = document.getElementById('e-data').value;
+  v.tipo = document.getElementById('e-tipo').value;
+  v.produtos = document.getElementById('e-produtos').value;
+  v.potencial = document.getElementById('e-potencial').value;
+  v.obs = document.getElementById('e-obs').value;
+  v.acoes = lerAcoes('e-acoes');
+  gravar(); resumo(); renderHistorico(); renderAgenda();
+  fecharModal();
+}
+
+// ── EXPORTAR PDF ───────────────────────────────────────────────────
+function exportarPDF() {
+  const lista = filtrar();
+  if (!lista.length) { alert('Nenhuma visita para exportar com os filtros atuais.'); return; }
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+
+  const W = doc.internal.pageSize.getWidth();
+  const VERDE = [45, 106, 79];
+  const CREME = [248, 245, 239];
+  const CINZA = [74, 74, 74];
+  const LARANJA = [224, 123, 57];
+
+  // ── Cabeçalho ──────────────────────────────────────────
+  doc.setFillColor(...VERDE);
+  doc.rect(0, 0, W, 22, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(14);
+  doc.text('Relatorio de Visitas a Clientes', 14, 10);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+
+  // Filtros ativos no cabeçalho
+  const de  = document.getElementById('fil-de').value;
+  const ate = document.getElementById('fil-ate').value;
+  const can = document.getElementById('fil-canal').value;
+  const st  = document.getElementById('fil-status').value;
+  const txt = document.getElementById('fil-texto').value;
+  const parts = [];
+  if (de || ate) parts.push('Periodo: ' + (de ? fmt(de) : '...') + ' a ' + (ate ? fmt(ate) : '...'));
+  if (can) parts.push('Canal: ' + can);
+  if (st === 'pend') parts.push('Status: Com pendencia');
+  if (st === 'ok')   parts.push('Status: Realizada');
+  if (txt) parts.push('Busca: ' + txt);
+  doc.text((parts.length ? parts.join('  |  ') : 'Sem filtros ativos') + '   |   Gerado em: ' + fmt(new Date().toISOString().slice(0,10)), 14, 17);
+
+  let y = 28;
+
+  lista.forEach((v, idx) => {
+    const aa = acoes(v);
+    const pend = aa.filter(a => !a.concluida).length;
+
+    // Estimar altura necessária para este bloco
+    const obsLines = v.obs ? doc.splitTextToSize(v.obs, 80).length : 0;
+    const acoeLines = aa.reduce((sum, a) => {
+      const l = a.obs ? doc.splitTextToSize(a.obs, 100).length : 0;
+      return sum + 6 + l * 4;
+    }, 0);
+    const blocoH = 36 + obsLines * 4 + acoeLines + (aa.length ? 4 : 0);
+
+    if (y + blocoH > doc.internal.pageSize.getHeight() - 14) {
+      doc.addPage();
+      doc.setFillColor(...VERDE);
+      doc.rect(0, 0, W, 14, 'F');
+      doc.setTextColor(255,255,255);
+      doc.setFont('helvetica','bold');
+      doc.setFontSize(9);
+      doc.text('Relatorio de Visitas — continuacao', 14, 9);
+      y = 20;
+    }
+
+    // Bloco do card
+    doc.setFillColor(...CREME);
+    doc.roundedRect(10, y, W - 20, 8, 1, 1, 'F');
+    doc.setFillColor(...(pend ? LARANJA : VERDE));
+    doc.roundedRect(10, y, 3, 8, 0.5, 0.5, 'F');
+
+    // Linha de título
+    doc.setTextColor(...CINZA);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    doc.text(v.cliente, 16, y + 5.5);
+
+    // Badge status
+    const badgeLabel = pend ? pend + ' pendente(s)' : 'Realizada';
+    const badgeColor = pend ? LARANJA : [45, 106, 79];
+    doc.setFillColor(...badgeColor);
+    doc.roundedRect(W - 46, y + 1.5, 34, 5, 1, 1, 'F');
+    doc.setTextColor(255,255,255);
+    doc.setFont('helvetica','bold');
+    doc.setFontSize(7);
+    doc.text(badgeLabel, W - 43, y + 5, { maxWidth: 30 });
+
+    y += 10;
+
+    // Linha info canal
+    doc.setTextColor(130,130,130);
+    doc.setFont('helvetica','normal');
+    doc.setFontSize(7.5);
+    doc.text([(v.canal||'—'), (v.cidade||'—'), fmt(v.data), v.tipo||'—'].join('   ·   '), 14, y);
+    y += 5;
+
+    // Grade de campos
+    const campos = [
+      ['Contato', v.contato], ['Telefone', v.telefone],
+      ['Produtos', v.produtos], ['Potencial', v.potencial],
+      ['Culturas', v.culturas]
+    ].filter(([,val]) => val);
+
+    const colW = (W - 28) / 3;
+    campos.forEach(([label, val], ci) => {
+      const cx = 14 + (ci % 3) * (colW + 4);
+      const cy = y + Math.floor(ci / 3) * 9;
+      doc.setTextColor(150,150,150);
+      doc.setFont('helvetica','bold');
+      doc.setFontSize(6.5);
+      doc.text(label.toUpperCase(), cx, cy);
+      doc.setTextColor(...CINZA);
+      doc.setFont('helvetica','normal');
+      doc.setFontSize(8);
+      doc.text(String(val), cx, cy + 4, { maxWidth: colW });
+    });
+
+    const linhasGrade = Math.ceil(campos.length / 3);
+    y += linhasGrade * 9 + 2;
+
+    // Observações
+    if (v.obs) {
+      doc.setFillColor(240, 240, 234);
+      const obsWrapped = doc.splitTextToSize('Obs: ' + v.obs, W - 32);
+      const obsH = obsWrapped.length * 4 + 4;
+      doc.roundedRect(14, y, W - 28, obsH, 1, 1, 'F');
+      doc.setTextColor(...CINZA);
+      doc.setFont('helvetica','normal');
+      doc.setFontSize(7.5);
+      doc.text(obsWrapped, 17, y + 4);
+      y += obsH + 3;
+    }
+
+    // Ações
+    if (aa.length) {
+      doc.setTextColor(64, 145, 108);
+      doc.setFont('helvetica','bold');
+      doc.setFontSize(7);
+      doc.text('ACOES:', 14, y);
+      y += 4;
+
+      aa.forEach((a, ai) => {
+        const cor = a.concluida ? [64,145,108] : [224,123,57];
+        doc.setFillColor(...cor);
+        doc.roundedRect(14, y, 2, 5, 0.3, 0.3, 'F');
+        doc.setTextColor(...cor);
+        doc.setFont('helvetica','bold');
+        doc.setFontSize(7.5);
+        doc.text((ai+1) + '. ' + a.tipo + (a.data ? '  —  ' + fmt(a.data) : '') + (a.concluida ? '  ✓' : ''), 18, y + 3.5);
+        y += 6;
+        if (a.obs) {
+          doc.setTextColor(100,100,100);
+          doc.setFont('helvetica','normal');
+          doc.setFontSize(7);
+          const obsA = doc.splitTextToSize(a.obs, W - 36);
+          doc.text(obsA, 20, y);
+          y += obsA.length * 4;
+        }
+      });
+    }
+
+    y += 8; // espaço entre visitas
+
+    // Linha divisória sutil entre registros
+    if (idx < lista.length - 1) {
+      doc.setDrawColor(220,218,210);
+      doc.setLineWidth(0.2);
+      doc.line(14, y - 4, W - 14, y - 4);
+    }
+  });
+
+  // Rodapé em todas as páginas
+  const totalPags = doc.internal.getNumberOfPages();
+  for (let p = 1; p <= totalPags; p++) {
+    doc.setPage(p);
+    doc.setFillColor(245, 243, 238);
+    doc.rect(0, doc.internal.pageSize.getHeight() - 10, W, 10, 'F');
+    doc.setTextColor(150,150,150);
+    doc.setFont('helvetica','normal');
+    doc.setFontSize(7);
+    doc.text('Hortvita — Acompanhamento de Visitas', 14, doc.internal.pageSize.getHeight() - 3.5);
+    doc.text('Pagina ' + p + ' de ' + totalPags, W - 14, doc.internal.pageSize.getHeight() - 3.5, { align: 'right' });
+  }
+
+  // Gerar nome do arquivo com período
+  let nomeArq = 'visitas';
+  if (de)  nomeArq += '_de_' + de;
+  if (ate) nomeArq += '_ate_' + ate;
+  nomeArq += '.pdf';
+
+  doc.save(nomeArq);
+}
+
+// ── UTILS ──────────────────────────────────────────────────────────
+function acoes(v) {
+  if (v.acoes) return v.acoes;
+  if (v.acaoTipo) return [{ tipo: v.acaoTipo, data: v.acaoData, obs: v.acaoObs, concluida: !!v.acaoConcluida }];
+  return [];
+}
+
+function fmt(d) {
+  if (!d) return '—';
+  const [y,m,dd] = d.split('-');
+  return dd + '/' + m + '/' + y;
+}
+
+function vazioHTML(msg) {
+  return '<div class="empty"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg><br>' + msg + '</div>';
+}
+</script>
+<!-- BOTTOM NAV (mobile) -->
+<nav class="bottom-nav">
+  <div class="bottom-nav-items">
+    <button class="bn-item active" id="bn-registrar" onclick="goTab('registrar')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+      Nova Visita
+    </button>
+    <button class="bn-item" id="bn-historico" onclick="goTab('historico')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="13" y2="16"/></svg>
+      Histórico
+    </button>
+    <button class="bn-item" id="bn-agenda" onclick="goTab('agenda')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      Agenda
+    </button>
+  </div>
+</nav>
+
+<!-- BANNER INSTALAÇÃO -->
+<div class="install-banner" id="install-banner">
+  <div class="install-banner-text">
+    <strong>📲 Instalar o app</strong>
+    <span>Adicione à tela inicial para usar offline</span>
+  </div>
+  <div class="install-banner-btns">
+    <button class="btn-install" id="btn-install">Instalar</button>
+    <button class="btn-dismiss" onclick="dismissBanner()">✕</button>
+  </div>
+</div>
+
+<script>
+// ── SERVICE WORKER ─────────────────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js')
+      .then(reg => console.log('SW registrado:', reg.scope))
+      .catch(err => console.log('SW erro:', err));
+  });
+}
+
+// ── INSTALL PROMPT ─────────────────────────────────────────────────
+let deferredPrompt = null;
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  // Mostrar banner após 3 segundos
+  setTimeout(() => {
+    document.getElementById('install-banner').classList.add('show');
+  }, 3000);
+});
+
+document.getElementById('btn-install').addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  const { outcome } = await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  dismissBanner();
+});
+
+window.addEventListener('appinstalled', () => {
+  dismissBanner();
+  deferredPrompt = null;
+});
+
+function dismissBanner() {
+  document.getElementById('install-banner').classList.remove('show');
+}
+
+// ── BOTTOM NAV SYNC ────────────────────────────────────────────────
+const _goTabOrig = goTab;
+// Patch goTab to also update bottom nav
+const origGoTab = window.goTab;
+window.goTab = function(id) {
+  origGoTab(id);
+  ['registrar','historico','agenda'].forEach(n => {
+    const el = document.getElementById('bn-' + n);
+    if (el) el.classList.toggle('active', n === id);
+  });
+};
+</script>
+</body>
+</html>
